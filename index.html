@@ -1,0 +1,2018 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>RubyMarket — Касса и витрина Sandiliano</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: #2b090e;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      touch-action: manipulation;
+    }
+    #app {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 25%, #63111c 0%, #2b090e 100%);
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Плавные модальные окна (заказы, старт, итоги смены) */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(24, 5, 9, 0.72);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      z-index: 20;
+      padding: clamp(12px, 3vw, 24px);
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transition:
+        opacity 0.36s cubic-bezier(0.16, 1, 0.3, 1),
+        visibility 0.36s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 420px;
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #fffdf9 0%, #f8efe4 100%);
+      border: 4px solid #6b141e;
+      border-radius: 26px;
+      padding: clamp(16px, 3.2vw, 22px);
+      text-align: center;
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55), inset 0 2px 0 rgba(255, 255, 255, 0.9);
+      color: #3d161b;
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      transition:
+        transform 0.44s cubic-bezier(0.16, 1, 0.3, 1),
+        opacity 0.36s cubic-bezier(0.16, 1, 0.3, 1);
+      will-change: transform, opacity;
+    }
+    .overlay.hidden .modal-card {
+      opacity: 0;
+      transform: translateY(26px) scale(0.93);
+    }
+
+    .store-pill {
+      display: inline-block;
+      background: linear-gradient(180deg, #b81928 0%, #870f1b 100%);
+      color: #ffe399;
+      border: 2px solid #f2c45a;
+      border-radius: 999px;
+      padding: 4px 14px;
+      font-size: 11.5px;
+      font-weight: 900;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .modal-title {
+      font-size: clamp(20px, 4.5vw, 25px);
+      font-weight: 900;
+      color: #870f1b;
+      line-height: 1.15;
+      margin-bottom: 8px;
+    }
+    .modal-text {
+      font-size: clamp(13px, 2.8vw, 14.5px);
+      line-height: 1.45;
+      color: #4f252b;
+      margin-bottom: 14px;
+    }
+    .stat-row {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .stat-box {
+      flex: 1;
+      background: #fff;
+      border: 2.5px solid #d4b08c;
+      border-radius: 14px;
+      padding: 8px 6px;
+    }
+    .stat-label {
+      font-size: 10.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: #8f6356;
+    }
+    .stat-val {
+      font-size: clamp(16px, 3.8vw, 20px);
+      font-weight: 900;
+      color: #870f1b;
+      margin-top: 2px;
+    }
+    .stat-val.ok { color: #2e7d32; }
+    .stat-val.err { color: #c62828; }
+
+    .btn-primary {
+      width: 100%;
+      padding: 13px 18px;
+      font-size: clamp(15px, 3.4vw, 17px);
+      font-weight: 900;
+      color: #fff;
+      background: linear-gradient(180deg, #c91e2e 0%, #8f101d 100%);
+      border: 3px solid #590a12;
+      border-radius: 16px;
+      box-shadow: 0 5px 0 #590a12, 0 8px 16px rgba(0, 0, 0, 0.25);
+      cursor: pointer;
+      letter-spacing: 0.4px;
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+    .btn-primary:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #590a12;
+    }
+    .btn-green {
+      background: linear-gradient(180deg, #5ec443 0%, #378f24 100%);
+      border-color: #215715;
+      box-shadow: 0 5px 0 #215715, 0 8px 16px rgba(0, 0, 0, 0.25);
+    }
+    .btn-green:active {
+      box-shadow: 0 2px 0 #215715;
+    }
+
+    /* Карточка запроса покупателя с плавным появлением элементов */
+    .guest-card {
+      max-width: 440px;
+      padding: clamp(14px, 3vw, 18px);
+      text-align: left;
+    }
+    .guest-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+      opacity: 1;
+      transform: translateY(0);
+      transition: transform 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0.06s, opacity 0.35s ease 0.06s;
+    }
+    .overlay.hidden .guest-header {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    .guest-avatar {
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      background: #fbe9dc;
+      border: 3px solid #870f1b;
+      object-fit: cover;
+      object-position: top center;
+      flex-shrink: 0;
+    }
+    .guest-bubble {
+      flex: 1;
+      background: #fff;
+      border: 2.5px solid #870f1b;
+      border-radius: 16px;
+      padding: 8px 12px;
+      position: relative;
+      box-shadow: 0 3px 0 rgba(135, 15, 27, 0.15);
+    }
+    .guest-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 3px;
+      flex-wrap: wrap;
+    }
+    .guest-name {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: #9e1b29;
+    }
+    .qty-badge {
+      display: inline-block;
+      background: #ffe082;
+      color: #5c1900;
+      border: 1.5px solid #d48817;
+      border-radius: 999px;
+      padding: 1px 9px;
+      font-size: 11.5px;
+      font-weight: 900;
+    }
+    .guest-phrase {
+      font-size: clamp(14.5px, 3.2vw, 16px);
+      font-weight: 900;
+      color: #2d0e13;
+      line-height: 1.25;
+    }
+    .wine-showcase-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: linear-gradient(135deg, #fff8ee 0%, #f5e6d3 100%);
+      border: 2.5px solid #d1a97a;
+      border-radius: 18px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      opacity: 1;
+      transform: translateY(0);
+      transition: transform 0.44s cubic-bezier(0.16, 1, 0.3, 1) 0.11s, opacity 0.38s ease 0.11s;
+    }
+    .overlay.hidden .wine-showcase-box {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    .wine-preview-img {
+      width: 52px;
+      height: 122px;
+      object-fit: contain;
+      flex-shrink: 0;
+      filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.22));
+    }
+    .wine-specs {
+      flex: 1;
+      font-size: 12.5px;
+      line-height: 1.38;
+      color: #3f1c20;
+    }
+    .wine-title {
+      font-size: clamp(15px, 3.2vw, 16.5px);
+      font-weight: 900;
+      color: #870f1b;
+      margin-bottom: 4px;
+    }
+    .wine-tag {
+      display: inline-block;
+      background: #870f1b;
+      color: #ffe7a3;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 8px;
+      margin-bottom: 6px;
+    }
+    .wine-spec-line {
+      margin-bottom: 4px;
+    }
+    .wine-spec-line strong {
+      color: #70131d;
+    }
+
+    @media (min-width: 768px) {
+      .guest-card {
+        max-width: 480px;
+        padding: 20px 22px;
+      }
+      .wine-preview-img {
+        width: 60px;
+        height: 138px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas"></canvas>
+  </div>
+
+  <!-- Стартовое окно -->
+  <div id="startOverlay" class="overlay">
+    <div class="modal-card">
+      <div class="store-pill">RubyMarket • Касса и витрина</div>
+      <div class="modal-title">Sandiliano на кассе</div>
+      <div class="modal-text">
+        Покупатели подходят к кассе <b>RubyMarket</b> и заказывают разное количество бутылок игристого вина <b>Sandiliano</b>.<br><br>
+        Собирайте весь заказ с витрины за общее время таймера. Любая выбранная бутылка отправляется по ленте к покупателю, а точность сборки проверяется по завершении всего заказа!
+      </div>
+      <button id="btnStart" class="btn-primary">ОТКРЫТЬ СМЕНУ</button>
+    </div>
+  </div>
+
+  <!-- Карточка запроса покупателя -->
+  <div id="guestOverlay" class="overlay hidden">
+    <div class="modal-card guest-card">
+      <div class="guest-header">
+        <img id="dlgAvatar" class="guest-avatar" src="" alt="" />
+        <div class="guest-bubble">
+          <div class="guest-top-row">
+            <div id="dlgGuestName" class="guest-name">Покупатель</div>
+            <div id="dlgQtyBadge" class="qty-badge">Заказ: 3 бут.</div>
+          </div>
+          <div id="dlgPhrase" class="guest-phrase">«Хочу Асти!»</div>
+        </div>
+      </div>
+      <div class="wine-showcase-box">
+        <img id="dlgWineImg" class="wine-preview-img" src="" alt="" />
+        <div class="wine-specs">
+          <div id="dlgWineTitle" class="wine-title">Sandiliano Asti DOCG</div>
+          <div id="dlgWineCat" class="wine-tag">Белое сладкое • Италия</div>
+          <div id="dlgGrape" class="wine-spec-line"></div>
+          <div id="dlgAroma" class="wine-spec-line"></div>
+          <div id="dlgPair" class="wine-spec-line"></div>
+        </div>
+      </div>
+      <button id="btnAcceptOrder" class="btn-primary btn-green">ПРИНЯТЬ ЗАКАЗ</button>
+    </div>
+  </div>
+
+  <!-- Завершение смены / уровня -->
+  <div id="levelOverlay" class="overlay hidden">
+    <div class="modal-card">
+      <div class="store-pill">Смена в RubyMarket</div>
+      <div id="lvlTitle" class="modal-title">Смена пройдена!</div>
+      <div id="lvlDesc" class="modal-text">Итоги обслуживания покупателей за смену:</div>
+      <div class="stat-row">
+        <div class="stat-box">
+          <div class="stat-label">Верно</div>
+          <div id="statPerfect" class="stat-val ok">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">С ошибками</div>
+          <div id="statErrors" class="stat-val err">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Выручка</div>
+          <div id="statScore" class="stat-val">0 ₸</div>
+        </div>
+      </div>
+      <button id="btnNextLevel" class="btn-primary btn-green">СЛЕДУЮЩАЯ СМЕНА</button>
+    </div>
+  </div>
+
+  <!-- Проигрыш (закончилась лояльность / сердца) -->
+  <div id="failOverlay" class="overlay hidden">
+    <div class="modal-card">
+      <div class="store-pill">RubyMarket • Очередь</div>
+      <div class="modal-title">Смена не пройдена</div>
+      <div class="modal-text">Слишком много заказов выполнено с ошибками или не вовремя. Попробуйте ещё раз!</div>
+      <div class="stat-row">
+        <div class="stat-box">
+          <div class="stat-label">Верно</div>
+          <div id="failPerfect" class="stat-val ok">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">С ошибками</div>
+          <div id="failErrors" class="stat-val err">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Выручка</div>
+          <div id="failScore" class="stat-val">0 ₸</div>
+        </div>
+      </div>
+      <button id="btnRetry" class="btn-primary">ПОВТОРИТЬ СМЕНУ</button>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    // =========================================================================
+    // 1. SCORM 1.2 МОСТ + ЛОКАЛЬНОЕ СОХРАНЕНИЕ
+    // =========================================================================
+    const ScormBridge = {
+      api: null,
+      initialized: false,
+      findAPI(win) {
+        let attempts = 0;
+        while (win && !win.API && win.parent && win.parent !== win && attempts < 10) {
+          attempts++;
+          win = win.parent;
+        }
+        return win && win.API ? win.API : null;
+      },
+      init() {
+        try {
+          this.api = this.findAPI(window) || (window.opener ? this.findAPI(window.opener) : null);
+          if (this.api) {
+            const res = this.api.LMSInitialize('');
+            if (res === 'true' || res === true) {
+              this.initialized = true;
+              const st = this.api.LMSGetValue('cmi.core.lesson_status');
+              if (!st || st === 'not attempted' || st === 'unknown') {
+                this.api.LMSSetValue('cmi.core.lesson_status', 'incomplete');
+              }
+              this.api.LMSSetValue('cmi.core.score.min', '0');
+              this.api.LMSSetValue('cmi.core.score.max', '100');
+              this.api.LMSCommit('');
+            }
+          }
+        } catch (e) { this.api = null; }
+      },
+      saveProgress(level, score, perfectOrders, errorOrders, passed) {
+        const payload = JSON.stringify({ level, score, perfectOrders, errorOrders, ts: Date.now() });
+        try { localStorage.setItem('rubymarket_sandiliano_save', payload); } catch (e) {}
+        try {
+          if (this.initialized && this.api) {
+            const total = Math.max(1, perfectOrders + errorOrders);
+            const accuracyPct = Math.round((perfectOrders / total) * 100);
+            const scaled = Math.min(100, Math.max(accuracyPct, Math.round(level * 25)));
+            this.api.LMSSetValue('cmi.core.score.raw', String(scaled));
+            this.api.LMSSetValue('cmi.suspend_data', payload);
+            if (passed) this.api.LMSSetValue('cmi.core.lesson_status', 'passed');
+            this.api.LMSCommit('');
+          }
+        } catch (e) {}
+      },
+      finish() {
+        try {
+          if (this.initialized && this.api) {
+            this.api.LMSCommit('');
+            this.api.LMSFinish('');
+            this.initialized = false;
+          }
+        } catch (e) {}
+      }
+    };
+    ScormBridge.init();
+    window.addEventListener('beforeunload', () => ScormBridge.finish());
+
+    // =========================================================================
+    // 2. ЗВУКОВЫЕ ЭФФЕКТЫ (Web Audio API)
+    // =========================================================================
+    const SoundFX = {
+      ctx: null,
+      muted: false,
+      ensure() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      },
+      playPick() {
+        if (this.muted) return;
+        this.ensure();
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(460, t);
+        osc.frequency.exponentialRampToValueAtTime(760, t + 0.09);
+        g.gain.setValueAtTime(0.15, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(t); osc.stop(t + 0.12);
+      },
+      playScanBeep() {
+        if (this.muted) return;
+        this.ensure();
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, t);
+        g.gain.setValueAtTime(0.09, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(t); osc.stop(t + 0.09);
+      },
+      playWrong() {
+        if (this.muted) return;
+        this.ensure();
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(195, t);
+        osc.frequency.linearRampToValueAtTime(130, t + 0.24);
+        g.gain.setValueAtTime(0.14, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(t); osc.stop(t + 0.27);
+      },
+      playCashRegister() {
+        if (this.muted) return;
+        this.ensure();
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        [987.77, 1318.51, 1567.98].forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, t + i * 0.055);
+          g.gain.setValueAtTime(0.14, t + i * 0.055);
+          g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.055 + 0.24);
+          osc.connect(g); g.connect(this.ctx.destination);
+          osc.start(t + i * 0.055); osc.stop(t + i * 0.055 + 0.25);
+        });
+      }
+    };
+
+    // =========================================================================
+    // 3. АССОРТИМЕНТ SANDILIANO И ПОКУПАТЕЛИ RUBYMARKET
+    // =========================================================================
+    const WINES = [
+      {
+        id: 'asti',
+        name: 'Sandiliano Asti DOCG',
+        shortName: 'Асти DOCG',
+        wishPhrase: '«Хочу классический Асти на праздник!»',
+        price: 3890,
+        badgeColor: '#6fa832',
+        category: 'Белое сладкое • Италия, Пьемонт (DOCG)',
+        grapeAbv: '100% Белый Мускат • 7,5% об. • Сладкое',
+        aromaTaste: 'Яркий букет спелого винограда Мускат, белого персика, апельсинового цвета и лёгких нот шалфея.',
+        pairing: 'Подача 6–8 °C • Свежие фрукты, панакота, лёгкие десерты.'
+      },
+      {
+        id: 'brut',
+        name: 'Sandiliano Grande Cuvée Brut',
+        shortName: 'Брют',
+        wishPhrase: '«Посоветуйте сухой освежающий Брют!»',
+        price: 3290,
+        badgeColor: '#2e7d32',
+        category: 'Белое сухое • Италия (метод Шарма)',
+        grapeAbv: 'Белые сорта • 11% об. • Брют (до 12 г/л)',
+        aromaTaste: 'Свежие ноты зелёного яблока, груши и белых цветов, хрустящая кислотность и тонкий перляж.',
+        pairing: 'Подача 6–8 °C • Аперитив, морепродукты, тарталетки.'
+      },
+      {
+        id: 'rosato',
+        name: 'Sandiliano Grande Cuvée Rosé',
+        shortName: 'Розе',
+        wishPhrase: '«Хочу нежное сухое Розе!»',
+        price: 3390,
+        badgeColor: '#d85a7f',
+        category: 'Розовое игристое • Италия (метод Шарма)',
+        grapeAbv: 'Красные и белые сорта • 11% об. • Сухое',
+        aromaTaste: 'Аромат лесной земляники, малины, красной смородины и лепестков розы с освежающим финишем.',
+        pairing: 'Подача 6–8 °C • Лосось, лёгкие салаты, мягкие сыры.'
+      },
+      {
+        id: 'moscato',
+        name: 'Sandiliano Moscato Dolce',
+        shortName: 'Москато',
+        wishPhrase: '«Хочу ароматное сладкое Москато!»',
+        price: 3290,
+        badgeColor: '#d48817',
+        category: 'Белое сладкое • Италия',
+        grapeAbv: 'Мускат • 7,5% об. • Сладкое (Dolce)',
+        aromaTaste: 'Медово-цветочный букет с оттенками спелого абрикоса, груши дюшес и деликатной сладостью.',
+        pairing: 'Подача 6–8 °C • Выпечка, фруктовые салаты, сыры с плесенью.'
+      },
+      {
+        id: 'dessert',
+        name: 'Sandiliano Grande Cuvée Dessert',
+        shortName: 'Десертное',
+        wishPhrase: '«Дайте Десертное игристое с синей этикеткой!»',
+        price: 3190,
+        badgeColor: '#1e6bb8',
+        category: 'Белое сладкое • Синяя этикетка, Италия',
+        grapeAbv: 'Ароматные сорта • 7,5–9,5% об. • Сладкое',
+        aromaTaste: 'Сочный вкус мускатных ягод, спелой дыни, белой акации и цветочного мёда.',
+        pairing: 'Подача 6–8 °C • Чизкейк, бисквиты, фруктовые тарелки.'
+      },
+      {
+        id: 'moscato_rosato',
+        name: 'Sandiliano Moscato Rosato',
+        shortName: 'Москато Розато',
+        wishPhrase: '«Хочу рубиновый Москато Розато!»',
+        price: 3390,
+        badgeColor: '#b71c1c',
+        category: 'Розовое сладкое • Италия',
+        grapeAbv: 'Мускат и красные сорта • 7,5% об. • Сладкое',
+        aromaTaste: 'Насыщенный ягодный профиль спелой клубники, малины и красных лепестков с бархатным вкусом.',
+        pairing: 'Подача 6–8 °C • Ягодные муссы, шоколад, сорбеты.'
+      },
+      {
+        id: 'brut_sleeve',
+        name: 'Sandiliano Cuvée Gold Sleeve',
+        shortName: 'Золотой Кюве',
+        wishPhrase: '«Нужна подарочная бутылка в золотом сливе!»',
+        price: 3790,
+        badgeColor: '#c7911b',
+        category: 'Белое игристое • Праздничный золотой слив',
+        grapeAbv: 'Белые сорта • 11% об. • Сбалансированное',
+        aromaTaste: 'Цитрусовая свежесть, спелый персик, лёгкие медовые и цветочные оттенки, нежные пузырьки.',
+        pairing: 'Подача 6–8 °C • Праздничный стол, канапе, брускетты.'
+      },
+      {
+        id: 'rosato_sleeve',
+        name: 'Sandiliano Rosato Floral Sleeve',
+        shortName: 'Розато Флораль',
+        wishPhrase: '«Хочу Розато в красивом цветочном сливе!»',
+        price: 3790,
+        badgeColor: '#c23b6b',
+        category: 'Розовое игристое • Цветочный слив',
+        grapeAbv: 'Купаж красных сортов • 9,5–11% об. • Полусухое',
+        aromaTaste: 'Нежные ноты клубники со сливками, розового грейпфрута и весеннего цветущего сада.',
+        pairing: 'Подача 6–8 °C • Ягодные тарталетки, лёгкие закуски.'
+      },
+      {
+        id: 'dessert_sleeve',
+        name: 'Sandiliano Dolce Cream Sleeve',
+        shortName: 'Дольче Голд',
+        wishPhrase: '«Возьму Дольче в светлом узорном сливе!»',
+        price: 3790,
+        badgeColor: '#b08344',
+        category: 'Белое сладкое • Кремово-золотой слив',
+        grapeAbv: 'Ароматные белые сорта • 7,5% об. • Сладкое',
+        aromaTaste: 'Мягкий вкус белых персиков, груши, лепестков жасмина и сливочного мёда.',
+        pairing: 'Подача 6–8 °C • Праздничные торты, мороженое, фрукты.'
+      }
+    ];
+
+    const CUSTOMERS = [
+      { id: 'emily',   name: 'Покупатель Анна',   src: 'assets/characters/emily.png' },
+      { id: 'maya',    name: 'Покупатель Алия',   src: 'assets/characters/maya.png' },
+      { id: 'chloe',   name: 'Покупатель Елена',  src: 'assets/characters/chloe.png' },
+      { id: 'leilani', name: 'Покупатель Динара', src: 'assets/characters/leilani.png' }
+    ];
+
+    const IMAGES = {};
+    function preloadAssets() {
+      const list = [
+        ['cashier', 'assets/characters/david.png'],
+        ...CUSTOMERS.map(c => ['cust_' + c.id, c.src]),
+        ...WINES.map(w => ['wine_' + w.id, 'assets/wines/' + w.id + '.png'])
+      ];
+      return Promise.all(list.map(([key, src]) => new Promise(resolve => {
+        const img = new Image();
+        img.onload = () => { IMAGES[key] = img; resolve(); };
+        img.onerror = () => resolve();
+        img.src = src;
+      })));
+    }
+
+    // =========================================================================
+    // 4. АДАПТИВНАЯ ГЕОМЕТРИЯ ДЛЯ МОБИЛЬНЫХ УСТРОЙСТВ И ДЕСКТОПА
+    // =========================================================================
+    const appEl = document.getElementById('app');
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const LAYOUT = {
+      vw: 540,
+      vh: 1160,
+      dpr: 1,
+      isLandscape: false,
+      stage: { x: 0, y: 0, w: 540, h: 414 },
+      sign: { x: 76, y: 14, w: 388, h: 52 },
+      hud: { x: 14, y: 76, w: 512, h: 34 },
+      counterY: 414,
+      counter: { x: 10, y: 414, w: 520, h: 104 },
+      belt: { x: 126, y: 420, w: 274, h: 46, startX: 154, endX: 374 },
+      cashier: { x: 80, h: 215 },
+      customer: { targetX: 458, spawnX: 635, exitX: 650, h: 208 },
+      bubble: { x: 162, y: 188, w: 202, h: 128 },
+      deskPanel: null, // нижняя панель сводки заказа в десктопном/альбомном режиме
+      showcase: { x: 14, y: 530, w: 512, h: 616, headerH: 38, rows: 3, cols: 5 }
+    };
+
+    function recomputeLayout() {
+      const rect = appEl.getBoundingClientRect();
+      const winW = Math.max(280, rect.width || window.innerWidth);
+      const winH = Math.max(420, rect.height || window.innerHeight);
+      const aspect = winW / winH;
+
+      LAYOUT.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      LAYOUT.isLandscape = aspect >= 1.05;
+
+      let vw, vh;
+      if (!LAYOUT.isLandscape) {
+        // Портретный режим (любой смартфон от 16:9 до 21:9, узкое окно)
+        vw = 540;
+        vh = Math.round(vw / Math.max(0.42, Math.min(1.05, aspect)));
+        vh = Math.max(760, Math.min(1260, vh));
+      } else {
+        // Альбомный / десктопный режим (ноутбуки, мониторы, планшеты в горизонте)
+        vh = 760;
+        vw = Math.round(vh * Math.max(1.05, Math.min(2.15, aspect)));
+        vw = Math.max(800, Math.min(1620, vw));
+      }
+
+      const prevBeltStart = LAYOUT.belt.startX;
+      const prevBeltSpan = Math.max(1, LAYOUT.belt.endX - LAYOUT.belt.startX);
+
+      LAYOUT.vw = vw;
+      LAYOUT.vh = vh;
+
+      canvas.width = Math.round(vw * LAYOUT.dpr);
+      canvas.height = Math.round(vh * LAYOUT.dpr);
+
+      if (!LAYOUT.isLandscape) {
+        // ВЕРТИКАЛЬНАЯ КОМПОНОВКА (МОБИЛЬНЫЕ УСТРОЙСТВА)
+        const compactFactor = Math.max(0, Math.min(1, (vh - 760) / (1140 - 760)));
+        const signH = Math.round(44 + compactFactor * 10);
+        const signY = Math.round(10 + compactFactor * 4);
+        LAYOUT.sign = { x: 56, y: signY, w: vw - 112, h: signH };
+
+        const hudY = signY + signH + Math.round(8 + compactFactor * 4);
+        const hudH = Math.round(30 + compactFactor * 4);
+        LAYOUT.hud = { x: 14, y: hudY, w: vw - 28, h: hudH };
+
+        const counterY = Math.round(318 + compactFactor * 98);
+        const counterH = Math.round(90 + compactFactor * 16);
+        LAYOUT.counterY = counterY;
+        LAYOUT.stage = { x: 0, y: 0, w: vw, h: counterY };
+        LAYOUT.counter = { x: 10, y: counterY, w: vw - 20, h: counterH };
+
+        const beltH = Math.round(40 + compactFactor * 6);
+        LAYOUT.belt = {
+          x: 122,
+          y: counterY + 6,
+          w: vw - 258,
+          h: beltH,
+          startX: 150,
+          endX: vw - 162
+        };
+
+        const charMaxH = counterY - (hudY + hudH + 26);
+        LAYOUT.cashier = { x: 76, h: Math.min(218, Math.max(145, charMaxH)) };
+        LAYOUT.customer = {
+          targetX: vw - 80,
+          spawnX: vw + 95,
+          exitX: vw + 110,
+          h: Math.min(210, Math.max(140, charMaxH - 6))
+        };
+
+        const bubW = 198;
+        const bubH = Math.round(112 + compactFactor * 16);
+        const bubY = Math.max(hudY + hudH + 18, counterY - bubH - Math.round(72 + compactFactor * 24));
+        LAYOUT.bubble = {
+          x: Math.round(vw / 2 - bubW / 2 - 8),
+          y: bubY,
+          w: bubW,
+          h: bubH
+        };
+
+        LAYOUT.deskPanel = null;
+
+        const showY = counterY + counterH + Math.round(10 + compactFactor * 4);
+        LAYOUT.showcase = {
+          x: 12,
+          y: showY,
+          w: vw - 24,
+          h: vh - showY - 12,
+          headerH: Math.round(34 + compactFactor * 4),
+          rows: 3,
+          cols: 5
+        };
+      } else {
+        // ДВУХЗОННАЯ КОМПОНОВКА (ДЕСКТОП / ПЛАНШЕТЫ / ШИРОКИЕ ЭКРАНЫ)
+        const pad = 16;
+        const gap = 16;
+        const leftW = Math.round((vw - pad * 2 - gap) * 0.45);
+        const rightX = pad + leftW + gap;
+        const rightW = vw - rightX - pad;
+
+        LAYOUT.stage = { x: pad, y: pad, w: leftW, h: vh - pad * 2 };
+
+        const signW = Math.min(leftW - 24, 390);
+        LAYOUT.sign = {
+          x: pad + Math.round((leftW - signW) / 2),
+          y: pad + 10,
+          w: signW,
+          h: 50
+        };
+        LAYOUT.hud = {
+          x: pad + 12,
+          y: pad + 68,
+          w: leftW - 24,
+          h: 34
+        };
+
+        const counterY = Math.round(vh * 0.56);
+        const counterH = 104;
+        LAYOUT.counterY = counterY;
+        LAYOUT.counter = {
+          x: pad + 10,
+          y: counterY,
+          w: leftW - 20,
+          h: counterH
+        };
+
+        const beltX = pad + 114;
+        const beltW = Math.max(130, leftW - 238);
+        LAYOUT.belt = {
+          x: beltX,
+          y: counterY + 6,
+          w: beltW,
+          h: 46,
+          startX: beltX + 24,
+          endX: beltX + beltW - 24
+        };
+
+        const charMaxH = counterY - (LAYOUT.hud.y + LAYOUT.hud.h + 30);
+        LAYOUT.cashier = {
+          x: pad + 68,
+          h: Math.min(205, Math.max(150, charMaxH))
+        };
+        LAYOUT.customer = {
+          targetX: pad + leftW - 72,
+          spawnX: pad + leftW + 60,
+          exitX: pad + leftW + 70,
+          h: Math.min(198, Math.max(145, charMaxH - 6))
+        };
+
+        const bubW = Math.min(204, Math.max(156, leftW - 252));
+        const bubH = 122;
+        LAYOUT.bubble = {
+          x: pad + Math.round((leftW - bubW) / 2) - 4,
+          y: Math.max(LAYOUT.hud.y + LAYOUT.hud.h + 24, counterY - bubH - 76),
+          w: bubW,
+          h: bubH
+        };
+
+        const deskY = counterY + counterH + 12;
+        LAYOUT.deskPanel = {
+          x: pad + 10,
+          y: deskY,
+          w: leftW - 20,
+          h: vh - pad - 10 - deskY
+        };
+
+        LAYOUT.showcase = {
+          x: rightX,
+          y: pad,
+          w: rightW,
+          h: vh - pad * 2,
+          headerH: 42,
+          rows: 3,
+          cols: 5
+        };
+      }
+
+      // Корректируем позицию активного покупателя и бутылок на ленте при ресайзе
+      if (typeof state !== 'undefined' && state.customer) {
+        if (state.phase === 'dialog' || state.phase === 'serving' || state.phase === 'paying') {
+          state.customer.x = LAYOUT.customer.targetX;
+        }
+        state.customer.targetX = LAYOUT.customer.targetX;
+        state.customer.y = LAYOUT.counterY;
+      }
+      if (typeof state !== 'undefined' && state.beltBottles && state.beltBottles.length > 0) {
+        const newSpan = Math.max(1, LAYOUT.belt.endX - LAYOUT.belt.startX);
+        for (const b of state.beltBottles) {
+          const progress = Math.max(0, Math.min(1, (b.x - prevBeltStart) / prevBeltSpan));
+          b.x = LAYOUT.belt.startX + progress * newSpan;
+          b.y = LAYOUT.belt.y + 4;
+        }
+      }
+    }
+
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => recomputeLayout()).observe(appEl);
+    }
+    window.addEventListener('resize', recomputeLayout);
+    window.addEventListener('orientationchange', () => setTimeout(recomputeLayout, 60));
+
+    // =========================================================================
+    // 5. ИГРОВОЕ СОСТОЯНИЕ
+    // =========================================================================
+    const state = {
+      phase: 'start', // start | walking_in | dialog | serving | paying | walking_out | level_end | fail
+      level: 1,
+      score: 0,
+      hearts: 3,
+      maxHearts: 3,
+      servedInLevel: 0,
+      perfectOrders: 0,
+      errorOrders: 0,
+      totalCustomersInLevel: 5,
+      beltOffset: 0,
+      lastTime: 0,
+      scannerFlash: 0,
+      scannerFlashColor: '#69f0ae',
+      cashierBounce: 0,
+      shelf: [], // 15 ячеек (3 ряда x 5 бутылок)
+      beltBottles: [],
+      particles: [],
+      floatingTexts: [],
+      customer: null,
+      lastCustIdx: -1,
+      lastWineIdx: -1,
+      lastQty: -1
+    };
+
+    recomputeLayout();
+
+    function roundRect(c, x, y, w, h, r) {
+      const rad = Math.min(r, w / 2, h / 2);
+      c.beginPath();
+      c.moveTo(x + rad, y);
+      c.arcTo(x + w, y, x + w, y + h, rad);
+      c.arcTo(x + w, y + h, x, y + h, rad);
+      c.arcTo(x, y + h, x, y, rad);
+      c.arcTo(x, y, x + w, y, rad);
+      c.closePath();
+    }
+
+    function addParticles(x, y, color, count = 14) {
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const spd = 65 + Math.random() * 145;
+        state.particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 45,
+          life: 0.55 + Math.random() * 0.25,
+          maxLife: 0.75,
+          r: 4 + Math.random() * 4,
+          color
+        });
+      }
+    }
+
+    function addFloatingText(x, y, text, color = '#ffe082', fontSize = 18) {
+      state.floatingTexts.push({ x, y, text, color, fontSize, life: 1.35, maxLife: 1.35 });
+    }
+
+    // Генерация 3 рядов крупных бутылок Sandiliano вперемешку
+    function buildMixedShelf(requiredWineId, qtyNeeded) {
+      const s = LAYOUT.showcase;
+      const total = s.rows * s.cols; // 15 (3 ряда x 5 бутылок)
+      const pool = [];
+      // Гарантируем достаточно бутылок нужного сорта для сборки крупного заказа
+      const guaranteedCount = Math.min(6, Math.max(3, qtyNeeded));
+      for (let k = 0; k < guaranteedCount; k++) pool.push(requiredWineId);
+      while (pool.length < total) {
+        const w = WINES[Math.floor(Math.random() * WINES.length)];
+        pool.push(w.id);
+      }
+      // Перемешивание Фишера — Йетса
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      state.shelf = pool.map((wineId, idx) => ({
+        idx,
+        row: Math.floor(idx / s.cols),
+        col: idx % s.cols,
+        wineId,
+        popAnim: 1,
+        shakeTimer: 0,
+        restockTimer: 0
+      }));
+    }
+
+    function ensureRequiredOnShelf(requiredWineId, minCount = 2) {
+      const available = state.shelf.filter(slot => slot.restockTimer <= 0 && slot.wineId === requiredWineId);
+      if (available.length < minCount) {
+        const candidates = state.shelf.filter(s => s.restockTimer <= 0 && s.wineId !== requiredWineId);
+        const need = Math.min(candidates.length, minCount - available.length);
+        for (let i = 0; i < need; i++) {
+          const idx = Math.floor(Math.random() * candidates.length);
+          const target = candidates.splice(idx, 1)[0];
+          if (target) {
+            target.wineId = requiredWineId;
+            target.popAnim = 0.25;
+          }
+        }
+      }
+    }
+
+    // Генерация разного и увеличенного количества бутылок в заказе (от 2 до 7 шт.)
+    function pickOrderQuantity(level) {
+      const pool = level === 1
+        ? [2, 3, 4, 5, 3, 4]
+        : level === 2
+          ? [3, 4, 5, 6, 4, 5]
+          : [3, 4, 5, 6, 7, 5];
+      let qty = pool[Math.floor(Math.random() * pool.length)];
+      if (qty === state.lastQty) {
+        const alt = pool.filter(n => n !== state.lastQty);
+        qty = alt[Math.floor(Math.random() * alt.length)];
+      }
+      state.lastQty = qty;
+      return qty;
+    }
+
+    function spawnNextCustomer() {
+      let cIdx = Math.floor(Math.random() * CUSTOMERS.length);
+      if (cIdx === state.lastCustIdx) cIdx = (cIdx + 1) % CUSTOMERS.length;
+      state.lastCustIdx = cIdx;
+
+      let wIdx = Math.floor(Math.random() * WINES.length);
+      if (wIdx === state.lastWineIdx) wIdx = (wIdx + 1) % WINES.length;
+      state.lastWineIdx = wIdx;
+
+      const cust = CUSTOMERS[cIdx];
+      const wine = WINES[wIdx];
+      const qty = pickOrderQuantity(state.level);
+
+      // Единый общий таймер на весь заказ (не обнуляется после каждой бутылки)
+      const baseTime = Math.max(15, 22 - (state.level - 1) * 1.2) + qty * 3.2;
+
+      state.customer = {
+        ...cust,
+        wineId: wine.id,
+        qtyNeeded: qty,
+        qtyPicked: 0,
+        qtyInTransit: 0,
+        qtyDelivered: 0,
+        correctCount: 0,
+        errorCount: 0,
+        pendingRevenue: 0,
+        pickedWines: [],
+        orderResult: null, // 'perfect' | 'with_errors'
+        x: LAYOUT.customer.spawnX,
+        targetX: LAYOUT.customer.targetX,
+        y: LAYOUT.counterY,
+        patience: baseTime,
+        maxPatience: baseTime,
+        arrivingPause: 0,
+        bubbleAnim: 0,
+        happyTimer: 0
+      };
+
+      buildMixedShelf(wine.id, qty);
+      state.phase = 'walking_in';
+    }
+
+    function openGuestDialogue(cust) {
+      const wine = WINES.find(w => w.id === cust.wineId);
+      document.getElementById('dlgAvatar').src = cust.src;
+      document.getElementById('dlgGuestName').textContent = cust.name;
+      document.getElementById('dlgQtyBadge').textContent = `Заказ: ${cust.qtyNeeded} бут.`;
+      document.getElementById('dlgPhrase').textContent = wine.wishPhrase;
+      document.getElementById('dlgWineImg').src = 'assets/wines/' + wine.id + '.png';
+      document.getElementById('dlgWineTitle').textContent = wine.name;
+      document.getElementById('dlgWineCat').textContent = wine.category;
+      document.getElementById('dlgGrape').innerHTML = `<strong>Состав:</strong> ${wine.grapeAbv}`;
+      document.getElementById('dlgAroma').innerHTML = `<strong>Букет:</strong> ${wine.aromaTaste}`;
+      document.getElementById('dlgPair').innerHTML = `<strong>Подача:</strong> ${wine.pairing}`;
+      document.getElementById('guestOverlay').classList.remove('hidden');
+      state.phase = 'dialog';
+    }
+
+    function startLevel(lvl) {
+      state.level = lvl;
+      state.hearts = 3;
+      state.servedInLevel = 0;
+      state.perfectOrders = 0;
+      state.errorOrders = 0;
+      state.totalCustomersInLevel = 4 + lvl;
+      state.beltBottles = [];
+      state.particles = [];
+      state.floatingTexts = [];
+      spawnNextCustomer();
+    }
+
+    // =========================================================================
+    // 6. ОБРАБОТКА НАЖАТИЙ НА ВИТРИНУ И ОБЛАЧКО ЗАПРОСА (БЕЗ БЛОКИРОВКИ ОШИБОК)
+    // =========================================================================
+    function getSlotRect(row, col) {
+      const s = LAYOUT.showcase;
+      const innerX = s.x + 10;
+      const innerY = s.y + s.headerH + 8;
+      const innerW = s.w - 20;
+      const innerH = s.h - s.headerH - 14;
+      const cellW = innerW / s.cols;
+      const cellH = innerH / s.rows;
+      return {
+        x: innerX + col * cellW,
+        y: innerY + row * cellH,
+        w: cellW,
+        h: cellH
+      };
+    }
+
+    function handleCanvasTap(clientX, clientY) {
+      if (state.phase !== 'serving' || !state.customer) return;
+      const rect = canvas.getBoundingClientRect();
+      const vx = ((clientX - rect.left) / rect.width) * LAYOUT.vw;
+      const vy = ((clientY - rect.top) / rect.height) * LAYOUT.vh;
+
+      // Повторное открытие карточки запроса по нажатию на облачко покупателя
+      const bRect = LAYOUT.bubble;
+      if (vx >= bRect.x && vx <= bRect.x + bRect.w && vy >= bRect.y && vy <= bRect.y + bRect.h) {
+        openGuestDialogue(state.customer);
+        return;
+      }
+
+      // Проверка нажатия по витрине Sandiliano (не блокируем неверную бутылку!)
+      for (const slot of state.shelf) {
+        if (slot.restockTimer > 0) continue;
+        const r = getSlotRect(slot.row, slot.col);
+        if (vx >= r.x && vx <= r.x + r.w && vy >= r.y && vy <= r.y + r.h) {
+          const cust = state.customer;
+          const remainingToPick = cust.qtyNeeded - cust.qtyPicked;
+          if (remainingToPick <= 0) return;
+
+          // Принимаем ЛЮБУЮ выбранную бутылку и отправляем по ленте к покупателю
+          SoundFX.playPick();
+          cust.qtyPicked++;
+          cust.qtyInTransit++;
+          cust.pickedWines.push(slot.wineId);
+          state.cashierBounce = 1;
+
+          // ВАЖНО: общий таймер заказа cust.patience НЕ обнуляется и НЕ пополняется!
+          state.beltBottles.push({
+            wineId: slot.wineId,
+            x: LAYOUT.belt.startX,
+            y: LAYOUT.belt.y + 4,
+            dropAnim: 0
+          });
+
+          addParticles(r.x + r.w / 2, r.y + r.h / 2, '#ffd54f', 10);
+
+          // Обновляем ячейку на витрине новой бутылкой
+          const nextWine = WINES[Math.floor(Math.random() * WINES.length)];
+          slot.wineId = nextWine.id;
+          slot.restockTimer = 0.42;
+          slot.popAnim = 0;
+
+          const stillNeeded = Math.max(0, cust.qtyNeeded - cust.qtyPicked);
+          if (stillNeeded > 0) {
+            ensureRequiredOnShelf(cust.wineId, Math.min(3, stillNeeded));
+          }
+          return;
+        }
+      }
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      SoundFX.ensure();
+      handleCanvasTap(e.clientX, e.clientY);
+    });
+
+    // =========================================================================
+    // 7. ОТРИСОВКА ИНТЕРЬЕРА МАГАЗИНА RUBYMARKET, КАССЫ И ВИТРИНЫ
+    // =========================================================================
+    function drawRubyMarketBackground() {
+      const vw = LAYOUT.vw;
+      const vh = LAYOUT.vh;
+      const st = LAYOUT.stage;
+      const counterY = LAYOUT.counterY;
+
+      // Общий фон зала магазина
+      const fullBg = ctx.createLinearGradient(0, 0, 0, vh);
+      fullBg.addColorStop(0, '#5c0c15');
+      fullBg.addColorStop(0.5, '#3b070d');
+      fullBg.addColorStop(1, '#260408');
+      ctx.fillStyle = fullBg;
+      ctx.fillRect(0, 0, vw, vh);
+
+      // Если альбомный / десктопный режим — обрамляем левую кассовую зону уютной панелью зала
+      if (LAYOUT.isLandscape) {
+        const wallGrad = ctx.createLinearGradient(st.x, st.y, st.x, counterY);
+        wallGrad.addColorStop(0, '#6e0e19');
+        wallGrad.addColorStop(0.45, '#8f1422');
+        wallGrad.addColorStop(1, '#4a0b12');
+        ctx.fillStyle = wallGrad;
+        roundRect(ctx, st.x, st.y, st.w, st.h, 22);
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = 'rgba(242, 196, 90, 0.45)';
+        ctx.stroke();
+      } else {
+        const wallGrad = ctx.createLinearGradient(0, 0, 0, counterY);
+        wallGrad.addColorStop(0, '#690d17');
+        wallGrad.addColorStop(0.35, '#8f1422');
+        wallGrad.addColorStop(1, '#4a0b12');
+        ctx.fillStyle = wallGrad;
+        ctx.fillRect(0, 0, vw, counterY + 20);
+      }
+
+      // Декоративные вертикальные панели и фоновые полки внутри кассовой зоны
+      ctx.save();
+      if (LAYOUT.isLandscape) {
+        roundRect(ctx, st.x, st.y, st.w, st.h, 22);
+        ctx.clip();
+      }
+      ctx.fillStyle = 'rgba(255, 224, 163, 0.055)';
+      for (let x = st.x + 22; x < st.x + st.w - 20; x += 124) {
+        ctx.fillRect(x, st.y + 84, 98, Math.max(120, counterY - st.y - 95));
+      }
+
+      const shelfStart = LAYOUT.hud.y + LAYOUT.hud.h + 44;
+      for (let sy = shelfStart; sy < counterY - 34; sy += 72) {
+        ctx.fillStyle = '#3b080e';
+        ctx.fillRect(st.x + 20, sy, st.w - 40, 7);
+        ctx.fillStyle = 'rgba(255, 214, 120, 0.2)';
+        ctx.fillRect(st.x + 20, sy - 2, st.w - 40, 2);
+
+        for (let bx = st.x + 36; bx < st.x + st.w - 36; bx += 26) {
+          if (bx > st.x + st.w * 0.44 && bx < st.x + st.w - 44) continue;
+          ctx.fillStyle = 'rgba(255, 232, 185, 0.12)';
+          roundRect(ctx, bx, sy - 36, 12, 36, 4);
+          ctx.fill();
+          ctx.fillRect(bx + 3.5, sy - 46, 5, 11);
+        }
+      }
+      ctx.restore();
+
+      // Верхняя световая вывеска RUBYMARKET
+      const sg = LAYOUT.sign;
+      ctx.fillStyle = '#33060b';
+      roundRect(ctx, sg.x - 3, sg.y - 3, sg.w + 6, sg.h + 6, 16);
+      ctx.fill();
+
+      const signGrad = ctx.createLinearGradient(sg.x, sg.y, sg.x, sg.y + sg.h);
+      signGrad.addColorStop(0, '#c61c2c');
+      signGrad.addColorStop(1, '#850d19');
+      ctx.fillStyle = signGrad;
+      roundRect(ctx, sg.x, sg.y, sg.w, sg.h, 14);
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#f5cb6c';
+      ctx.stroke();
+
+      // Рубиновый ромб-логотип слева на вывеске
+      ctx.save();
+      ctx.translate(sg.x + 30, sg.y + sg.h / 2);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = '#ffd56b';
+      ctx.fillRect(-9, -9, 18, 18);
+      ctx.fillStyle = '#9e1120';
+      ctx.fillRect(-5.5, -5.5, 11, 11);
+      ctx.restore();
+
+      ctx.fillStyle = '#fff5dc';
+      ctx.font = `900 ${Math.round(sg.h * 0.44)}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('RUBYMARKET', sg.x + sg.w / 2 + 12, sg.y + sg.h / 2 + 1);
+
+      drawHUD();
+    }
+
+    function drawHUD() {
+      const h = LAYOUT.hud;
+      const gap = 8;
+      const w1 = Math.round(h.w * 0.34);
+      const w2 = Math.round(h.w * 0.25);
+      const w3 = h.w - w1 - w2 - gap * 2;
+
+      const x1 = h.x;
+      const x2 = x1 + w1 + gap;
+      const x3 = x2 + w2 + gap;
+
+      // Смена
+      ctx.fillStyle = 'rgba(36, 6, 10, 0.82)';
+      roundRect(ctx, x1, h.y, w1, h.h, 11);
+      ctx.fill();
+      ctx.strokeStyle = '#e6b85c';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.fillStyle = '#ffe5a3';
+      ctx.font = '800 13.5px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`Смена ${state.level} • ${state.servedInLevel}/${state.totalCustomersInLevel}`, x1 + w1 / 2, h.y + h.h / 2 + 0.5);
+
+      // Сердца (лояльность)
+      ctx.fillStyle = 'rgba(36, 6, 10, 0.82)';
+      roundRect(ctx, x2, h.y, w2, h.h, 11);
+      ctx.fill();
+      ctx.strokeStyle = '#e6b85c';
+      ctx.stroke();
+      const heartStep = Math.min(30, Math.floor((w2 - 16) / state.maxHearts));
+      const heartsStartX = x2 + w2 / 2 - ((state.maxHearts - 1) * heartStep) / 2;
+      for (let i = 0; i < state.maxHearts; i++) {
+        ctx.fillStyle = i < state.hearts ? '#ff4d6d' : '#5e2b33';
+        ctx.font = '900 18px sans-serif';
+        ctx.fillText('♥', heartsStartX + i * heartStep, h.y + h.h / 2 + 1);
+      }
+
+      // Выручка
+      ctx.fillStyle = 'rgba(36, 6, 10, 0.82)';
+      roundRect(ctx, x3, h.y, w3, h.h, 11);
+      ctx.fill();
+      ctx.strokeStyle = '#e6b85c';
+      ctx.stroke();
+      ctx.fillStyle = '#9be870';
+      ctx.font = '900 14.5px sans-serif';
+      ctx.fillText(`${state.score.toLocaleString('ru-RU')} ₸`, x3 + w3 / 2, h.y + h.h / 2 + 0.5);
+    }
+
+    function drawCashierAndCustomer() {
+      const counterY = LAYOUT.counterY;
+      const bounce = Math.sin(state.cashierBounce * Math.PI) * 7;
+      const cx = LAYOUT.cashier.x;
+
+      // 1. Сотрудник RubyMarket на кассе слева
+      if (IMAGES.cashier) {
+        const ch = LAYOUT.cashier.h;
+        const cw = Math.round(ch * ((IMAGES.cashier.naturalWidth || 182) / (IMAGES.cashier.naturalHeight || 261)));
+        const drawY = counterY - ch - bounce + 4;
+        ctx.drawImage(IMAGES.cashier, cx - cw / 2, drawY, cw, ch);
+
+        // Фирменный золотой значок RubyMarket 'R'
+        ctx.save();
+        ctx.fillStyle = '#ffd25a';
+        ctx.beginPath();
+        ctx.arc(cx + Math.round(cw * 0.22), counterY - 22 - bounce, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#631018';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = '#8a0f1c';
+        ctx.font = '900 13px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('R', cx + Math.round(cw * 0.22), counterY - 21 - bounce);
+        ctx.restore();
+      }
+
+      // 2. Покупатель справа у конца конвейерной ленты
+      const cust = state.customer;
+      if (!cust) return;
+
+      const walkBob = (state.phase === 'walking_in' || state.phase === 'walking_out')
+        ? Math.abs(Math.sin(performance.now() * 0.014)) * 7
+        : 0;
+      const happyBob = cust.happyTimer > 0 ? Math.sin(cust.happyTimer * 14) * 8 : 0;
+      const gx = cust.x;
+      const gy = counterY - walkBob - happyBob;
+
+      ctx.save();
+      if (LAYOUT.isLandscape) {
+        const st = LAYOUT.stage;
+        roundRect(ctx, st.x, st.y, st.w, st.h, 22);
+        ctx.clip();
+      }
+
+      const cImg = IMAGES['cust_' + cust.id];
+      const gh = LAYOUT.customer.h;
+      let custTopY = gy - gh;
+      if (cImg) {
+        const gw = Math.round(gh * ((cImg.naturalWidth || 174) / (cImg.naturalHeight || 210)));
+        custTopY = gy - gh + 4;
+        ctx.drawImage(cImg, gx - gw / 2, custTopY, gw, gh);
+      }
+
+      // Общий таймер выполнения заказа НАД головой покупателя (не обнуляется при добавлении бутылок)
+      if (state.phase === 'serving' || state.phase === 'dialog') {
+        const ratio = Math.max(0, Math.min(1, cust.patience / cust.maxPatience));
+        const barW = 108;
+        const barH = 16;
+        const bx = gx - barW / 2;
+        const by = Math.max(LAYOUT.hud.y + LAYOUT.hud.h + 4, custTopY - 22);
+
+        ctx.fillStyle = '#2b090e';
+        roundRect(ctx, bx - 2, by - 2, barW + 4, barH + 4, 10);
+        ctx.fill();
+
+        let barColor = '#4caf50';
+        if (ratio < 0.25) {
+          barColor = Math.floor(performance.now() / 160) % 2 === 0 ? '#ff3b30' : '#ff8a80';
+        } else if (ratio < 0.52) {
+          barColor = '#ffb300';
+        }
+
+        ctx.fillStyle = barColor;
+        if (ratio > 0.03) {
+          roundRect(ctx, bx, by, barW * ratio, barH, 8);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 10.5px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`⏳ ${Math.ceil(cust.patience)} с`, gx, by + barH / 2 + 0.5);
+      }
+
+      // Облачко запроса с плавным появлением
+      if ((state.phase === 'serving' || state.phase === 'paying') && cust.bubbleAnim > 0.01) {
+        const wine = WINES.find(w => w.id === cust.wineId);
+        const b = LAYOUT.bubble;
+        const t = cust.bubbleAnim;
+        // Плавная кривая easeOutBack
+        const c1 = 1.45;
+        const ease = 1 + (c1 + 1) * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, t * 1.4);
+        ctx.translate(b.x + b.w / 2, b.y + b.h / 2);
+        ctx.scale(0.84 + 0.16 * ease, 0.84 + 0.16 * ease);
+        ctx.translate(-(b.x + b.w / 2), -(b.y + b.h / 2));
+
+        ctx.fillStyle = '#fffdf7';
+        roundRect(ctx, b.x, b.y, b.w, b.h, 18);
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = cust.orderResult === 'with_errors'
+          ? '#d32f2f'
+          : cust.orderResult === 'perfect'
+            ? '#2e7d32'
+            : '#870f1b';
+        ctx.stroke();
+
+        // Хвостик облачка к покупателю
+        ctx.beginPath();
+        ctx.moveTo(b.x + b.w, b.y + b.h * 0.4);
+        ctx.lineTo(b.x + b.w + 13, b.y + b.h * 0.5);
+        ctx.lineTo(b.x + b.w, b.y + b.h * 0.6);
+        ctx.closePath();
+        ctx.fillStyle = '#fffdf7';
+        ctx.fill();
+        ctx.stroke();
+
+        // Изображение нужной бутылки внутри облачка
+        const wImg = IMAGES['wine_' + wine.id];
+        const imgW = Math.round(b.h * 0.31);
+        const imgH = Math.round(b.h * 0.82);
+        if (wImg) {
+          ctx.drawImage(wImg, b.x + 10, b.y + Math.round((b.h - imgH) / 2), imgW, imgH);
+        }
+
+        const textX = b.x + imgW + 16;
+        const maxTextW = b.w - imgW - 22;
+
+        ctx.fillStyle = '#870f1b';
+        let titleFontSize = 14;
+        ctx.font = `900 ${titleFontSize}px sans-serif`;
+        while (ctx.measureText(wine.shortName).width > maxTextW && titleFontSize > 10.5) {
+          titleFontSize -= 0.5;
+          ctx.font = `900 ${titleFontSize}px sans-serif`;
+        }
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(wine.shortName, textX, b.y + 28);
+
+        // Количество и прогресс сборки заказа
+        if (cust.orderResult === 'perfect') {
+          ctx.fillStyle = '#2e7d32';
+          ctx.font = '900 17px sans-serif';
+          ctx.fillText('Верно! ✓', textX, b.y + 56);
+        } else if (cust.orderResult === 'with_errors') {
+          ctx.fillStyle = '#c62828';
+          ctx.font = '900 15.5px sans-serif';
+          ctx.fillText(`Ошибки (${cust.correctCount}/${cust.qtyNeeded})`, textX, b.y + 56);
+        } else {
+          ctx.fillStyle = '#2b090e';
+          ctx.font = '900 20px sans-serif';
+          ctx.fillText(`× ${cust.qtyNeeded} шт.`, textX, b.y + 56);
+        }
+
+        // Индикатор-точки добавленных бутылок (нейтральные пока заказ не завершён)
+        const dotCount = cust.qtyNeeded;
+        const dotR = Math.min(5.5, Math.max(3.5, Math.floor((maxTextW - (dotCount - 1) * 4) / (dotCount * 2))));
+        const dotStep = dotR * 2 + 4;
+        const dotsY = b.y + 74;
+        for (let d = 0; d < dotCount; d++) {
+          ctx.beginPath();
+          ctx.arc(textX + dotR + d * dotStep, dotsY, dotR, 0, Math.PI * 2);
+          if (d < cust.qtyDelivered) {
+            // Если заказ уже завершён — показываем зелёный/красный разбор, иначе нейтральный золотой
+            if (cust.orderResult) {
+              ctx.fillStyle = cust.pickedWines[d] === cust.wineId ? '#43a047' : '#e53935';
+            } else {
+              ctx.fillStyle = '#f59e0b';
+            }
+          } else if (d < cust.qtyPicked) {
+            ctx.fillStyle = '#ffd54f';
+          } else {
+            ctx.fillStyle = '#e0d3c5';
+          }
+          ctx.fill();
+        }
+
+        ctx.fillStyle = '#8c5a4f';
+        ctx.font = '700 10.5px sans-serif';
+        ctx.fillText(`Собрано: ${cust.qtyPicked}/${cust.qtyNeeded}`, textX, b.y + b.h - 12);
+
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    function drawCheckoutCounterAndConveyor() {
+      const c = LAYOUT.counter;
+      const b = LAYOUT.belt;
+      const y = c.y;
+
+      // Основной корпус кассового прилавка RubyMarket
+      const bodyGrad = ctx.createLinearGradient(0, y, 0, y + c.h);
+      bodyGrad.addColorStop(0, '#9c1423');
+      bodyGrad.addColorStop(0.25, '#7a0e1a');
+      bodyGrad.addColorStop(1, '#47070e');
+      ctx.fillStyle = bodyGrad;
+      roundRect(ctx, c.x, y, c.w, c.h, 16);
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#f2c45a';
+      ctx.stroke();
+
+      // Фирменная золотая полоса на передней панели кассы
+      const stripeY = y + c.h - 32;
+      ctx.fillStyle = '#f2c45a';
+      ctx.fillRect(c.x + 12, stripeY, c.w - 24, 4);
+      ctx.fillStyle = 'rgba(255, 244, 214, 0.88)';
+      ctx.font = '900 11.5px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('КАССА №1 • RUBYMARKET EXPRESS', c.x + c.w / 2, stripeY + 17);
+
+      // POS-терминал слева на прилавке
+      const posW = Math.min(86, b.x - c.x - 16);
+      if (posW >= 54) {
+        ctx.fillStyle = '#262930';
+        roundRect(ctx, c.x + 10, y + 10, posW, 44, 8);
+        ctx.fill();
+        ctx.fillStyle = state.scannerFlash > 0 ? state.scannerFlashColor : '#4fc3f7';
+        roundRect(ctx, c.x + 15, y + 15, posW - 10, 22, 4);
+        ctx.fill();
+        ctx.fillStyle = '#0d2538';
+        ctx.font = '900 9.5px monospace';
+        ctx.fillText(state.scannerFlash > 0 ? 'СКАН ОК' : 'RUBYMARKET', c.x + 10 + posW / 2, y + 26);
+      }
+
+      // Прямая конвейерная лента по центру кассы
+      ctx.fillStyle = '#383d47';
+      roundRect(ctx, b.x - 5, b.y - 4, b.w + 10, b.h + 8, 12);
+      ctx.fill();
+      ctx.strokeStyle = '#cfd8dc';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      ctx.save();
+      roundRect(ctx, b.x, b.y, b.w, b.h, 8);
+      ctx.clip();
+      ctx.fillStyle = '#23272e';
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+
+      ctx.fillStyle = '#484f5c';
+      const step = 28;
+      for (let sx = b.x - step + (state.beltOffset % step); sx < b.x + b.w; sx += step) {
+        ctx.fillRect(sx, b.y + 3, 5, b.h - 6);
+      }
+
+      ctx.fillStyle = 'rgba(255, 213, 79, 0.32)';
+      ctx.font = '900 16px sans-serif';
+      ctx.textAlign = 'center';
+      for (let ax = b.x + 42; ax < b.x + b.w - 24; ax += 66) {
+        ctx.fillText('››', ax, b.y + b.h / 2 + 2);
+      }
+      ctx.restore();
+
+      // Терминал безналичной оплаты справа на прилавке
+      const termX = b.x + b.w + 10;
+      const termW = Math.min(40, c.x + c.w - termX - 10);
+      if (termW >= 26) {
+        ctx.fillStyle = '#1f2329';
+        roundRect(ctx, termX, y + 10, termW, 44, 7);
+        ctx.fill();
+        ctx.fillStyle = state.scannerFlash > 0 ? state.scannerFlashColor : '#ffd54f';
+        roundRect(ctx, termX + 5, y + 15, termW - 10, 18, 3);
+        ctx.fill();
+      }
+
+      // Бутылки, едущие по прямой конвейерной ленте к покупателю
+      for (const bottle of state.beltBottles) {
+        const img = IMAGES['wine_' + bottle.wineId];
+        if (!img) continue;
+        const dropOffset = (1 - Math.min(1, bottle.dropAnim)) * -34;
+        const bw = 40;
+        const bh = 104;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+        ctx.beginPath();
+        ctx.ellipse(bottle.x, b.y + b.h * 0.52, 16, 5.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.drawImage(img, bottle.x - bw / 2, b.y + b.h * 0.52 - bh + dropOffset, bw, bh);
+      }
+
+      // В альбомном/десктопном режиме — информационная панель активного заказа под прилавком
+      if (LAYOUT.deskPanel) {
+        drawDesktopOrderDeskPanel();
+      }
+    }
+
+    function drawDesktopOrderDeskPanel() {
+      const p = LAYOUT.deskPanel;
+      if (!p || p.h < 70) return;
+
+      ctx.fillStyle = 'rgba(34, 6, 10, 0.78)';
+      roundRect(ctx, p.x, p.y, p.w, p.h, 16);
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(232, 189, 93, 0.55)';
+      ctx.stroke();
+
+      const cust = state.customer;
+      if (!cust) return;
+      const wine = WINES.find(w => w.id === cust.wineId);
+
+      ctx.fillStyle = '#ffe5a3';
+      ctx.font = '900 13px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText('ТЕКУЩИЙ ЗАКАЗ НА КАССЕ', p.x + 14, p.y + 12);
+
+      // Общий таймер в виде полосы прогресса
+      const ratio = Math.max(0, Math.min(1, cust.patience / cust.maxPatience));
+      const barW = Math.min(140, Math.round(p.w * 0.36));
+      const barX = p.x + p.w - barW - 14;
+      const barY = p.y + 11;
+      ctx.fillStyle = '#240509';
+      roundRect(ctx, barX, barY, barW, 18, 9);
+      ctx.fill();
+      ctx.fillStyle = ratio < 0.25 ? '#ff5252' : ratio < 0.52 ? '#ffb300' : '#4caf50';
+      if (ratio > 0.03) {
+        roundRect(ctx, barX, barY, barW * ratio, 18, 9);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`Таймер: ${Math.ceil(cust.patience)} с`, barX + barW / 2, barY + 9.5);
+
+      // Название позиции и подсказка
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 15px sans-serif';
+      ctx.fillText(`${wine.name} — ${cust.qtyNeeded} шт.`, p.x + 14, p.y + 36);
+
+      ctx.fillStyle = '#e6c8a8';
+      ctx.font = '700 12px sans-serif';
+      ctx.fillText('Нажимайте на нужные бутылки на витрине справа. Проверка точности — по завершении всего заказа.', p.x + 14, p.y + 58, p.w - 28);
+    }
+
+    function drawShowcase() {
+      const s = LAYOUT.showcase;
+      const cabGrad = ctx.createLinearGradient(s.x, s.y, s.x, s.y + s.h);
+      cabGrad.addColorStop(0, '#590d16');
+      cabGrad.addColorStop(1, '#2b050a');
+      ctx.fillStyle = cabGrad;
+      roundRect(ctx, s.x, s.y, s.w, s.h, 20);
+      ctx.fill();
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = '#e8bd5d';
+      ctx.stroke();
+
+      // Верхняя плашка витрины
+      const hdrGrad = ctx.createLinearGradient(s.x, s.y, s.x + s.w, s.y);
+      hdrGrad.addColorStop(0, '#8f101d');
+      hdrGrad.addColorStop(0.5, '#bd1929');
+      hdrGrad.addColorStop(1, '#8f101d');
+      ctx.fillStyle = hdrGrad;
+      roundRect(ctx, s.x + 4, s.y + 4, s.w - 8, s.headerH, 15);
+      ctx.fill();
+
+      ctx.fillStyle = '#fff3cf';
+      ctx.font = `900 ${LAYOUT.isLandscape ? 16 : 14}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('ВИТРИНА SANDILIANO • ВЫБЕРИТЕ БУТЫЛКИ', s.x + s.w / 2, s.y + 4 + s.headerH / 2);
+
+      // 3 горизонтальные полки и 15 крупных бутылок
+      for (let row = 0; row < s.rows; row++) {
+        const firstCell = getSlotRect(row, 0);
+        const shelfTop = firstCell.y;
+        const shelfBottom = firstCell.y + firstCell.h;
+
+        const nicheGrad = ctx.createLinearGradient(0, shelfTop, 0, shelfBottom);
+        nicheGrad.addColorStop(0, 'rgba(255, 232, 189, 0.08)');
+        nicheGrad.addColorStop(1, 'rgba(255, 214, 130, 0.18)');
+        ctx.fillStyle = nicheGrad;
+        roundRect(ctx, s.x + 10, shelfTop + 2, s.w - 20, firstCell.h - 6, 10);
+        ctx.fill();
+
+        // Деревянно-золотая кромка полки
+        ctx.fillStyle = '#c48f45';
+        ctx.fillRect(s.x + 10, shelfBottom - 10, s.w - 20, 7);
+        ctx.fillStyle = '#6b3e11';
+        ctx.fillRect(s.x + 10, shelfBottom - 3, s.w - 20, 3);
+      }
+
+      for (const slot of state.shelf) {
+        if (slot.restockTimer > 0) continue;
+        const r = getSlotRect(slot.row, slot.col);
+        const wine = WINES.find(w => w.id === slot.wineId);
+        const img = IMAGES['wine_' + slot.wineId];
+        if (!img || !wine) continue;
+
+        const scale = Math.min(1, slot.popAnim);
+        const cx = r.x + r.w / 2;
+        const shelfLineY = r.y + r.h - 10;
+
+        // Адаптивный размер спрайта бутылки с сохранением натуральных пропорций (~0.365)
+        const pillH = Math.max(20, Math.min(26, Math.round(r.h * 0.16)));
+        const availBottleH = Math.max(54, r.h - pillH - 22);
+        const bh = Math.min(168, availBottleH);
+        const bw = Math.min(Math.round(r.w * 0.72), Math.round(bh * 0.365));
+
+        ctx.save();
+        ctx.translate(cx, shelfLineY);
+        ctx.scale(scale, scale);
+
+        // Тень под бутылкой
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+        ctx.beginPath();
+        ctx.ellipse(0, -pillH - 2, Math.max(14, bw * 0.42), 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Крупный спрайт бутылки Sandiliano
+        ctx.drawImage(img, -bw / 2, -pillH - 2 - bh, bw, bh);
+
+        // Крупный читаемый стикер сорта под бутылкой
+        const pillW = Math.min(r.w - 6, LAYOUT.isLandscape ? 114 : 92);
+        ctx.fillStyle = '#fff8eb';
+        roundRect(ctx, -pillW / 2, -pillH - 1, pillW, pillH, 6);
+        ctx.fill();
+        ctx.strokeStyle = wine.badgeColor;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        ctx.fillStyle = '#2d0e13';
+        let labelFont = LAYOUT.isLandscape ? 13 : 11.5;
+        ctx.font = `800 ${labelFont}px sans-serif`;
+        while (ctx.measureText(wine.shortName).width > pillW - 8 && labelFont > 9) {
+          labelFont -= 0.5;
+          ctx.font = `800 ${labelFont}px sans-serif`;
+        }
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(wine.shortName, 0, -pillH / 2 - 0.5);
+        ctx.restore();
+      }
+    }
+
+    function drawEffects() {
+      for (const p of state.particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      for (const ft of state.floatingTexts) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+        ctx.font = `900 ${ft.fontSize || 18}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#2b090e';
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
+    }
+
+    // =========================================================================
+    // 8. ИГРОВОЙ ЦИКЛ
+    // =========================================================================
+    function update(dt) {
+      state.beltOffset += dt * 135;
+      if (state.scannerFlash > 0) state.scannerFlash = Math.max(0, state.scannerFlash - dt);
+      if (state.cashierBounce > 0) state.cashierBounce = Math.max(0, state.cashierBounce - dt * 3.5);
+
+      for (const slot of state.shelf) {
+        if (slot.restockTimer > 0) {
+          slot.restockTimer = Math.max(0, slot.restockTimer - dt);
+        } else if (slot.popAnim < 1) {
+          slot.popAnim = Math.min(1, slot.popAnim + dt * 5);
+        }
+        if (slot.shakeTimer > 0) slot.shakeTimer = Math.max(0, slot.shakeTimer - dt);
+      }
+
+      // Движение бутылок по прямой конвейерной ленте к покупателю
+      for (let i = state.beltBottles.length - 1; i >= 0; i--) {
+        const b = state.beltBottles[i];
+        b.dropAnim = Math.min(1, b.dropAnim + dt * 6);
+        b.x += dt * 225;
+
+        if (b.x >= LAYOUT.belt.endX) {
+          state.beltBottles.splice(i, 1);
+          const cust = state.customer;
+          if (cust) {
+            cust.qtyInTransit = Math.max(0, cust.qtyInTransit - 1);
+            cust.qtyDelivered++;
+            state.scannerFlash = 0.45;
+            state.scannerFlashColor = '#4fc3f7';
+            SoundFX.playScanBeep();
+
+            const wine = WINES.find(w => w.id === b.wineId);
+            if (b.wineId === cust.wineId) {
+              cust.correctCount++;
+              cust.pendingRevenue += wine.price;
+            } else {
+              cust.errorCount++;
+            }
+            addParticles(LAYOUT.belt.endX + 14, LAYOUT.belt.y - 8, '#ffd54f', 10);
+
+            // Проверяем весь заказ только ПОСЛЕ доставки всех бутылок заказа
+            if (cust.qtyDelivered >= cust.qtyNeeded) {
+              state.servedInLevel++;
+              if (cust.errorCount === 0) {
+                // Заказ выполнен полностью верно!
+                cust.orderResult = 'perfect';
+                cust.happyTimer = 0.95;
+                state.perfectOrders++;
+                state.score += cust.pendingRevenue;
+                state.scannerFlash = 0.95;
+                state.scannerFlashColor = '#69f0ae';
+                SoundFX.playCashRegister();
+                addParticles(cust.x, cust.y - 90, '#ffd54f', 24);
+                addFloatingText(
+                  LAYOUT.stage.x + LAYOUT.stage.w / 2,
+                  LAYOUT.counterY - 36,
+                  `Заказ выполнен верно! +${cust.pendingRevenue.toLocaleString('ru-RU')} ₸`,
+                  '#9be870',
+                  17
+                );
+                state.phase = 'paying';
+              } else {
+                // Заказ выполнен с ошибками!
+                cust.orderResult = 'with_errors';
+                cust.happyTimer = 1.05;
+                state.errorOrders++;
+                state.score += cust.pendingRevenue;
+                state.hearts--;
+                state.scannerFlash = 0.95;
+                state.scannerFlashColor = '#ff5252';
+                SoundFX.playWrong();
+                const msg = cust.correctCount > 0
+                  ? `Заказ с ошибками: верно ${cust.correctCount} из ${cust.qtyNeeded}`
+                  : `Заказ выполнен с ошибками!`;
+                addFloatingText(
+                  LAYOUT.stage.x + LAYOUT.stage.w / 2,
+                  LAYOUT.counterY - 36,
+                  msg,
+                  '#ff8a80',
+                  16.5
+                );
+
+                if (state.hearts <= 0) {
+                  state.phase = 'fail';
+                  document.getElementById('failPerfect').textContent = `${state.perfectOrders}`;
+                  document.getElementById('failErrors').textContent = `${state.errorOrders}`;
+                  document.getElementById('failScore').textContent = `${state.score.toLocaleString('ru-RU')} ₸`;
+                  document.getElementById('failOverlay').classList.remove('hidden');
+                } else {
+                  state.phase = 'paying';
+                }
+              }
+            }
+          }
+        }
+      }
+
+      const cust = state.customer;
+      if (cust) {
+        if (state.phase === 'walking_in') {
+          if (cust.x > cust.targetX) {
+            cust.x -= dt * 265;
+            if (cust.x <= cust.targetX) {
+              cust.x = cust.targetX;
+              cust.arrivingPause = 0.22; // короткая плавная пауза перед появлением карточки заказа
+            }
+          } else {
+            cust.arrivingPause -= dt;
+            if (cust.arrivingPause <= 0) {
+              openGuestDialogue(cust);
+            }
+          }
+        } else if (state.phase === 'serving') {
+          if (cust.bubbleAnim < 1) {
+            cust.bubbleAnim = Math.min(1, cust.bubbleAnim + dt * 3.1);
+          }
+          // Общий таймер выполнения заказа идёт непрерывно до полной сборки
+          cust.patience -= dt;
+          if (cust.patience <= 0) {
+            cust.patience = 0;
+            SoundFX.playWrong();
+            state.hearts--;
+            state.errorOrders++;
+            state.servedInLevel++;
+            addFloatingText(LAYOUT.stage.x + LAYOUT.stage.w / 2, LAYOUT.counterY - 40, 'Время заказа вышло!', '#ff5252', 17);
+            state.beltBottles = [];
+            if (state.hearts <= 0) {
+              state.phase = 'fail';
+              document.getElementById('failPerfect').textContent = `${state.perfectOrders}`;
+              document.getElementById('failErrors').textContent = `${state.errorOrders}`;
+              document.getElementById('failScore').textContent = `${state.score.toLocaleString('ru-RU')} ₸`;
+              document.getElementById('failOverlay').classList.remove('hidden');
+            } else {
+              state.phase = 'walking_out';
+            }
+          }
+        } else if (state.phase === 'paying') {
+          cust.happyTimer -= dt;
+          if (cust.happyTimer <= 0) {
+            state.phase = 'walking_out';
+          }
+        } else if (state.phase === 'walking_out') {
+          cust.x += dt * 295;
+          if (cust.x > LAYOUT.customer.exitX) {
+            if (state.servedInLevel >= state.totalCustomersInLevel) {
+              state.phase = 'level_end';
+              ScormBridge.saveProgress(state.level, state.score, state.perfectOrders, state.errorOrders, true);
+              document.getElementById('statPerfect').textContent = `${state.perfectOrders}/${state.totalCustomersInLevel}`;
+              document.getElementById('statErrors').textContent = `${state.errorOrders}`;
+              document.getElementById('statScore').textContent = `${state.score.toLocaleString('ru-RU')} ₸`;
+              document.getElementById('levelOverlay').classList.remove('hidden');
+            } else {
+              spawnNextCustomer();
+            }
+          }
+        }
+      }
+
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 260 * dt;
+        p.life -= dt;
+        if (p.life <= 0) state.particles.splice(i, 1);
+      }
+
+      for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = state.floatingTexts[i];
+        ft.y -= 34 * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) state.floatingTexts.splice(i, 1);
+      }
+    }
+
+    function render() {
+      ctx.save();
+      ctx.scale(LAYOUT.dpr, LAYOUT.dpr);
+      ctx.clearRect(0, 0, LAYOUT.vw, LAYOUT.vh);
+
+      drawRubyMarketBackground();
+      drawCashierAndCustomer();
+      drawCheckoutCounterAndConveyor();
+      drawShowcase();
+      drawEffects();
+
+      ctx.restore();
+    }
+
+    function loop(now) {
+      if (!state.lastTime) state.lastTime = now;
+      const dt = Math.min(0.05, (now - state.lastTime) / 1000);
+      state.lastTime = now;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    // =========================================================================
+    // 9. КНОПКИ ИНТЕРФЕЙСА И ЗАПУСК
+    // =========================================================================
+    document.getElementById('btnStart').addEventListener('click', () => {
+      SoundFX.ensure();
+      document.getElementById('startOverlay').classList.add('hidden');
+      startLevel(1);
+    });
+
+    document.getElementById('btnAcceptOrder').addEventListener('click', () => {
+      SoundFX.playPick();
+      document.getElementById('guestOverlay').classList.add('hidden');
+      state.phase = 'serving';
+    });
+
+    document.getElementById('btnNextLevel').addEventListener('click', () => {
+      SoundFX.playPick();
+      document.getElementById('levelOverlay').classList.add('hidden');
+      startLevel(state.level + 1);
+    });
+
+    document.getElementById('btnRetry').addEventListener('click', () => {
+      SoundFX.playPick();
+      document.getElementById('failOverlay').classList.add('hidden');
+      startLevel(state.level);
+    });
+
+    preloadAssets().then(() => {
+      requestAnimationFrame(loop);
+    });
+  })();
+  </script>
+</body>
+</html>
