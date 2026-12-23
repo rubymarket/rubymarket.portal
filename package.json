@@ -1,0 +1,11 @@
+{
+  "name": "rubymarket-employee-portal",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "demo": "node scripts/demo.mjs",
+    "start": "node server.mjs",
+    "account": "node scripts/create-employee.mjs"
+  }
+}
