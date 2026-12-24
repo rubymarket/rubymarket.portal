@@ -149,16 +149,11 @@ export function renderStaffCourse(data, returnView) {
       </ol></section>` : ""}`;
 }
 
-export function renderStaffMobileNavigation(view, { reports, admin, motivation }, icon) {
-  const entry = (id, label) => `<button type="button" data-view="${id}" ${view === id || (id === "learning" && view === "course") ? 'aria-current="page"' : ""}>
+export function renderStaffMobileNavigation(icon) {
+  const entry = (id, label) => `<button type="button" data-view="${id}">
     ${icon(id)}<span>${label}</span></button>`;
-  const more = [entry("tasks", "Задания"), reports && entry("reports", "Отчёты"),
-    admin && entry("admin", "Управление")].filter(Boolean).join("");
-  const moreActive = ["tasks", "reports", "admin"].includes(view);
-  return `<nav class="staff-mobile-nav" aria-label="Быстрые переходы" data-mobile-items="${motivation ? 5 : 4}">
+  return `<nav class="staff-mobile-nav" aria-label="Быстрые переходы">
     <span class="staff-mobile-nav-indicator" aria-hidden="true" hidden></span>
-    ${entry("home", "Главная")}${entry("learning", "Обучение")}${entry("library", "Библиотека")}
-    ${motivation ? entry("motivation", "Мотивация") : ""}
-    <details class="staff-mobile-more"><summary ${moreActive ? 'class="mobile-more-current"' : ""}>${icon("more")}<span>Ещё</span></summary>
-      <div>${more}</div></details></nav>`;
+    ${entry("home", "Главная")}${entry("learning", "Моё обучение")}${entry("library", "Библиотека")}${entry("tasks", "Задачи")}
+  </nav>`;
 }

@@ -18,7 +18,7 @@ import { attachRewardShop, attachRewardShopManagement, openRewardDetails, render
 import { attachPasswordRecoveryAdministration, renderPasswordRecoveryAdministration, renderPasswordRecoveryForm } from "./password-recovery-ui.js";
 import { attachPracticalTaskManagement, attachPracticalTaskPanel, renderPracticalTaskManagement, renderPracticalTaskPanel } from "./practical-tasks-ui.js";
 import { attachStaffDirectory, attachRosterImportHistory, attachRosterPreviewChanges, previewStaffRoster, renderRosterImportPreview, rosterImportSummary } from "./staff-directory-ui.js";
-import { renderStaffCourse, renderStaffMobileNavigation } from "./staff-course-ui.js";
+import { renderStaffCourse, renderStaffMobileNavigation } from "./staff-course-ui.js?v=mobile-dock-2";
 import { renderLearningAutomation, attachLearningAutomation } from "./learning-automation-ui.js";
 import { renderLearningRecommendationsManagement, attachLearningRecommendationsManagement } from "./recommendations-ui.js";
 import { renderCalendarManagement, attachCalendarManagement } from "./calendar-management-ui.js";
@@ -265,10 +265,7 @@ function positionStaffNavIndicators(shell) {
     indicator.style.setProperty("--staff-nav-height",`${active.offsetHeight}px`);
   }
   const mobile = shell.querySelector(".staff-mobile-nav");
-  const more = mobile.querySelector(".staff-mobile-more");
-  const moreActive = Boolean(more.querySelector("[aria-current='page']"));
-  more.querySelector("summary").classList.toggle("mobile-more-current", moreActive);
-  const mobileActive = moreActive ? more : mobile.querySelector(":scope > [aria-current='page']");
+  const mobileActive = mobile.querySelector("[aria-current='page']");
   const mobileIndicator = mobile.querySelector(".staff-mobile-nav-indicator");
   mobileIndicator.hidden = !mobileActive || !mobileActive.offsetWidth;
   if (!mobileIndicator.hidden) {
@@ -404,7 +401,7 @@ function renderStaffPreview() {
           ${portalIcon("chevron")}
         </button>
       </div></header>${manager ? renderStaffManagementNavigation(managementLevel,grants,portalIcon) : ""}
-      <section class="content" id="staff-workspace" tabindex="-1"></section></main>${renderStaffMobileNavigation(state.view, { reports: canViewReports, admin: manager, motivation: portalModules.motivationEnabled }, portalIcon)}</div>`;
+      <section class="content" id="staff-workspace" tabindex="-1"></section></main>${renderStaffMobileNavigation(portalIcon)}</div>`;
     shell = app.querySelector(".staff-shell");
     shell.dataset.shellKey = shellKey;
     staffSearch = attachStaffSearch(shell.querySelector("[data-staff-search]"),staffApi);
@@ -414,12 +411,7 @@ function renderStaffPreview() {
   if (managementRail) managementRail.inert = !inManagement;
   updateStaffSidebar(shell);
   const changingView = shell.querySelector(".staff-header").dataset.viewName !== state.view;
-  if (changingView) {
-    const more = shell.querySelector(".staff-mobile-more");
-    if (more.contains(document.activeElement)) more.querySelector("summary").focus({preventScroll:true});
-    staffSearch.reset();
-    more.open = false;
-  }
+  if (changingView) staffSearch.reset();
   updateStaffNavigation(shell,state.view,title,subtitle);
   const workspace = shell.querySelector("#staff-workspace");
   const wasFocused = workspace.contains(document.activeElement);
