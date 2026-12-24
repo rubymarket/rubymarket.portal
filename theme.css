@@ -1040,9 +1040,30 @@ body{background:radial-gradient(ellipse at 90% 0%,#f2e4e4 0,transparent 30%),var
 .course-page-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem}
 #staff-course-page .small-btn,#staff-course-page .btn{min-height:40px;text-decoration:none;align-content:center}
 @media(max-width:767px){
+  :root {
+    --staff-mobile-nav-bottom: max(1rem,calc(.5rem + max(env(safe-area-inset-bottom,0px),
+      var(--tg-safe-area-inset-bottom,0px),var(--tg-content-safe-area-inset-bottom,0px))));
+    --staff-mobile-nav-reserve: calc(4.75rem + var(--staff-mobile-nav-bottom));
+  }
+  :root:has(.staff-shell) { scroll-padding-block-end: var(--staff-mobile-nav-reserve); }
   .staff-shell .mobile-menu{display:none}
-  .staff-shell .content{padding-bottom:calc(82px + env(safe-area-inset-bottom))}
-  .staff-mobile-nav{position:fixed;z-index:8;inset:auto 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--paper);border-top:1px solid var(--line);padding:.3rem .3rem calc(.3rem + env(safe-area-inset-bottom))}
+  .staff-mobile-nav {
+    position: fixed;
+    z-index: 8;
+    bottom: var(--staff-mobile-nav-bottom);
+    left: calc(.75rem + max(env(safe-area-inset-left,0px),
+      var(--tg-safe-area-inset-left,0px),var(--tg-content-safe-area-inset-left,0px)));
+    right: calc(.75rem + max(env(safe-area-inset-right,0px),
+      var(--tg-safe-area-inset-right,0px),var(--tg-content-safe-area-inset-right,0px)));
+    display: grid;
+    grid-template-columns: repeat(4,minmax(0,1fr));
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 1.5rem;
+    corner-shape: squircle;
+    box-shadow: 0 .25rem 1rem #322a3021;
+    padding: .3rem;
+  }
   .staff-mobile-nav button,.staff-mobile-more summary{display:grid;gap:.2rem;justify-items:center;align-content:center;min-height:48px;padding:.15rem;border:0;border-radius:9px;background:transparent;color:var(--ink);font-size:clamp(.65rem,2.65vw,.8rem);cursor:pointer;text-align:center;list-style:none}
   .staff-mobile-more summary::-webkit-details-marker{display:none}
   .staff-mobile-nav button span,.staff-mobile-more summary span{font-size:1rem;line-height:1}
@@ -1050,7 +1071,7 @@ body{background:radial-gradient(ellipse at 90% 0%,#f2e4e4 0,transparent 30%),var
   .staff-mobile-nav button:focus-visible,.staff-mobile-more summary:focus-visible{outline:2px solid var(--brand-burgundy);outline-offset:-2px}
   .staff-mobile-more>div{position:absolute;right:.5rem;bottom:calc(100% + .35rem);min-width:11rem;padding:.35rem;border:1px solid var(--line);border-radius:12px;background:var(--paper);box-shadow:var(--shadow)}
   .staff-mobile-more>div button{width:100%;display:flex;justify-content:flex-start;align-items:center;gap:.5rem;padding:.5rem;font-size:.86rem}
-  .staff-shell~.toast{bottom:calc(70px + env(safe-area-inset-bottom))}
+  .staff-shell~.toast{bottom:var(--staff-mobile-nav-reserve)}
 }
 @media(max-width:480px){.course-page-section li{flex-direction:column}.course-page-actions{justify-content:flex-start}}
 
@@ -1717,7 +1738,7 @@ body{background:radial-gradient(ellipse at 90% 0%,#f2e4e4 0,transparent 30%),var
 }
 @media (max-width: 767px) {
   .staff-shell .topbar { height: 60px; }
-  .staff-shell .content { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+  .staff-shell .content { padding-bottom: var(--staff-mobile-nav-reserve); }
   .staff-shell .dashboard-social { padding-top: .65rem; border-top: 1px solid var(--portal-line); }
   .staff-shell .staff-dashboard-layout .small-btn { min-height: 40px; }
 }
@@ -2061,7 +2082,7 @@ body{background:radial-gradient(ellipse at 90% 0%,#f2e4e4 0,transparent 30%),var
   }
   .staff-shell .staff-mobile-nav { gap: .25rem; padding-inline: .45rem; }
   .staff-mobile-nav-indicator {
-    position: absolute; z-index: -1; inset: .3rem auto calc(.3rem + env(safe-area-inset-bottom)) 0;
+    position: absolute; z-index: -1; inset: .3rem auto .3rem 0;
     width: var(--mobile-nav-width); transform: translateX(var(--mobile-nav-offset));
     border-radius: var(--portal-radius-inset); background: var(--portal-pink); pointer-events: none;
   }
